@@ -45,8 +45,6 @@ class ListCityController extends ChangeNotifier {
 
     _deviceCountry = await deviceInfoService.getDeviceCountry();
 
-    const msgInternet = 'Deu ruim nas internet, vá botar crédito seu pobre';
-
     try {
       // 1. Fluxo Online: Requisição à API remota
       allCities = await weatherService.getWeatherForecast(listCitySearch);
@@ -68,20 +66,8 @@ class ListCityController extends ChangeNotifier {
 
       await localRepository.saveAllCities(entities);
     } on TimeoutException catch (e) {
-      errorMessage = e.message ?? msgInternet;
-      debugPrint('====================================');
-      debugPrint(errorMessage);
-      debugPrint('====================================');
-    } on SocketException {
-      errorMessage = msgInternet;
-      debugPrint('====================================');
-      debugPrint(errorMessage);
-      debugPrint('====================================');
-    } on http.ClientException {
-      errorMessage = msgInternet;
-      debugPrint('==================================');
-      debugPrint(errorMessage);
-      debugPrint('==================================');
+      errorMessage =
+          e.message ?? 'Deu ruim nas internet, vá botar crédito seu pobre';
     } on HttpException catch (e) {
       debugPrint('====================================');
       errorMessage = e.message;
@@ -94,8 +80,8 @@ class ListCityController extends ChangeNotifier {
           'Sem conexão com a internet. Exibindo dados locais salvos.';
       await _tryLoadFromCache();
     } catch (e) {
-      errorMessage = e.toString();
       debugPrint('====================================');
+      errorMessage = e.toString();
       debugPrint(errorMessage);
       debugPrint('====================================');
       debugPrint(e.toString());
