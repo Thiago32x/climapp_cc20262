@@ -18,7 +18,7 @@ class AppDatabase {
     final path = join(dbPath, filePath);
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onConfigure: _onConfigure,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
@@ -38,6 +38,7 @@ class AppDatabase {
         state TEXT NOT NULL,
         temp REAL,
         description TEXT,
+        condition_slug TEXT,
         updated_at TEXT NOT NULL
       )
     ''');
@@ -103,6 +104,11 @@ class AppDatabase {
 
       await db.execute('''
         CREATE INDEX idx_cached_forecasts_city ON cached_forecasts(city_name)
+      ''');
+    }
+    if (oldVersion < 3) {
+      await db.execute('''
+        ALTER TABLE cached_cities ADD COLUMN condition_slug TEXT
       ''');
     }
   }

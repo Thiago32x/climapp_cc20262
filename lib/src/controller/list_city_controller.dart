@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:climapp_cc20262/src/enums/enviroments_enum.dart';
 import 'package:climapp_cc20262/src/models/city_local_entity.dart';
 import 'package:climapp_cc20262/src/models/forecast_local_entity.dart';
 import 'package:climapp_cc20262/src/models/weather_forecast_model.dart';
@@ -8,6 +10,7 @@ import 'package:climapp_cc20262/src/services/device_info_service.dart';
 import 'package:climapp_cc20262/src/services/weather_service.dart';
 import 'package:flutter/material.dart';
 import 'package:climapp_cc20262/src/database/city_local_repository.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 
 
@@ -52,6 +55,8 @@ class ListCityController extends ChangeNotifier {
       filteredCities = List.from(allCities);
       // Após o sucesso do download, salvamos os dados localmente no SQLite
       final updatedAt = DateTime.now().toIso8601String();
+      final envEnum = EnviromentEnum.constants;
+
       final entities = allCities
           .map(
             (item) => CityLocalEntity(
@@ -61,6 +66,7 @@ class ListCityController extends ChangeNotifier {
                   : '',
               temp: item.temp.toDouble(),
               description: item.description,
+              conditionSlug: item.conditionSlug,
               updatedAt: updatedAt,
             ),
           )
@@ -68,7 +74,7 @@ class ListCityController extends ChangeNotifier {
 
       await localRepository.saveAllCities(entities);
 
-      // Salva a previsão dos próximos dias para cada cidade
+      // Salva a previsão dos próximos dias para cada cidade e faz pre-caching das imagens
       for (final item in allCities) {
         final forecastEntities = item.forecast
             .map(
@@ -79,6 +85,17 @@ class ListCityController extends ChangeNotifier {
           item.cityName,
           forecastEntities,
         );
+
+        // Pré-carregamento (pre-caching) das imagens em background para uso offline
+        final iconUrl = '${envEnum.IMAGE_URL}${item.conditionSlug}.svg';
+        try {
+          await DefaultCacheManager().downloadFile(iconUrl);
+        } catch (_) {}
+
+        for (final f in item.forecast) {
+          final moonUrl = '${envEnum.MOON_PHASE_URL}${f.moonPhase}.png';
+          CachedNetworkImageProvider(moonUrl).resolve(const ImageConfiguration());
+        }
       }
     } on TimeoutException catch (e) {
       errorMessage =
@@ -129,7 +146,7 @@ class ListCityController extends ChangeNotifier {
             city: '${cached.name}, ${cached.state}',
             temp: cached.temp?.toInt() ?? 0,
             description: cached.description ?? 'Sem dados',
-            date: '',
+            date: forecastModels.isNotEmpty ? forecastModels.first.date : '',
             time: '',
             conditionCode: '',
             currently: '',
@@ -142,8 +159,8 @@ class ListCityController extends ChangeNotifier {
             windCardinal: '',
             sunrise: '',
             sunset: '',
-            moonPhase: '',
-            conditionSlug: '',
+            moonPhase: forecastModels.isNotEmpty ? forecastModels.first.moonPhase : '',
+            conditionSlug: cached.conditionSlug ?? '',
             timezone: '',
             forecast: forecastModels,
           ),
