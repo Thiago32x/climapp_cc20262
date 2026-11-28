@@ -237,6 +237,7 @@ class _CompassMapView extends StatelessWidget {
                   point: currentPosition,
                   width: 60,
                   height: 60,
+                  rotate: false,
                   child: CompassUserMarkerWidget(heading: markerHeading),
                 ),
               ],
