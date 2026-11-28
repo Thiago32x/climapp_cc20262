@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:climapp_cc20262/src/models/city_local_entity.dart';
+import 'package:climapp_cc20262/src/models/forecast_local_entity.dart';
 import 'package:climapp_cc20262/src/models/weather_forecast_model.dart';
 import 'package:climapp_cc20262/src/services/device_info_service.dart';
 import 'package:climapp_cc20262/src/services/weather_service.dart';
@@ -50,6 +51,7 @@ class ListCityController extends ChangeNotifier {
       allCities = await weatherService.getWeatherForecast(listCitySearch);
       filteredCities = List.from(allCities);
       // Após o sucesso do download, salvamos os dados localmente no SQLite
+      final updatedAt = DateTime.now().toIso8601String();
       final entities = allCities
           .map(
             (item) => CityLocalEntity(
@@ -59,15 +61,32 @@ class ListCityController extends ChangeNotifier {
                   : '',
               temp: item.temp.toDouble(),
               description: item.description,
-              updatedAt: DateTime.now().toIso8601String(),
+              updatedAt: updatedAt,
             ),
           )
           .toList();
 
       await localRepository.saveAllCities(entities);
+
+      // Salva a previsão dos próximos dias para cada cidade
+      for (final item in allCities) {
+        final forecastEntities = item.forecast
+            .map(
+              (f) => ForecastLocalEntity.fromModel(f, item.cityName, updatedAt),
+            )
+            .toList();
+        await localRepository.saveForecastsForCity(
+          item.cityName,
+          forecastEntities,
+        );
+      }
     } on TimeoutException catch (e) {
       errorMessage =
           e.message ?? 'Deu ruim nas internet, vá botar crédito seu pobre';
+      await _tryLoadFromCache();
+    } on http.ClientException catch (_) {
+      errorMessage = 'Deu ruim nas internet, vá botar crédito seu pobre';
+      await _tryLoadFromCache();
     } on HttpException catch (e) {
       debugPrint('====================================');
       errorMessage = e.message;
@@ -97,35 +116,41 @@ class ListCityController extends ChangeNotifier {
     final cachedData = await localRepository.getAllCities();
 
     if (cachedData.isNotEmpty) {
-      // Converte as entidades persistidas do banco para a lista consumida pela UI
-      allCities = cachedData
-          .map(
-            (cached) => WeatherForecastModel(
-              cityName: cached.name,
-              city: '${cached.name}, ${cached.state}',
-              temp: cached.temp?.toInt() ?? 0,
-              description: cached.description ?? 'Sem dados',
-              date: '',
-              time: '',
-              conditionCode: '',
-              currently: '',
-              imgId: '',
-              humidity: 0,
-              cloudiness: 0.0,
-              rain: 0.0,
-              windSpeedy: '',
-              windDirection: 0,
-              windCardinal: '',
-              sunrise: '',
-              sunset: '',
-              moonPhase: '',
-              conditionSlug: '',
-              timezone: '',
-              forecast: [],
-            ),
-          )
-          .toList();
+      final List<WeatherForecastModel> loadedCities = [];
+      for (final cached in cachedData) {
+        final cachedForecasts = await localRepository.getForecastsForCity(
+          cached.name,
+        );
+        final forecastModels = cachedForecasts.map((f) => f.toModel()).toList();
 
+        loadedCities.add(
+          WeatherForecastModel(
+            cityName: cached.name,
+            city: '${cached.name}, ${cached.state}',
+            temp: cached.temp?.toInt() ?? 0,
+            description: cached.description ?? 'Sem dados',
+            date: '',
+            time: '',
+            conditionCode: '',
+            currently: '',
+            imgId: '',
+            humidity: 0,
+            cloudiness: 0.0,
+            rain: 0.0,
+            windSpeedy: '',
+            windDirection: 0,
+            windCardinal: '',
+            sunrise: '',
+            sunset: '',
+            moonPhase: '',
+            conditionSlug: '',
+            timezone: '',
+            forecast: forecastModels,
+          ),
+        );
+      }
+
+      allCities = loadedCities;
       filteredCities = List.from(allCities);
       isOfflineMode = true;
     }

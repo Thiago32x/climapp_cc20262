@@ -98,7 +98,8 @@ class _ListCityScreenState extends State<ListCityScreen> {
                     if (controller.isLoading) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    if (controller.errorMessage.isNotEmpty) {
+                    if (controller.errorMessage.isNotEmpty &&
+                        !controller.isOfflineMode) {
                       return Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
