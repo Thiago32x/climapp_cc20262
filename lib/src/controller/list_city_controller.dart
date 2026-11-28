@@ -7,6 +7,8 @@ import 'package:climapp_cc20262/src/services/device_info_service.dart';
 import 'package:climapp_cc20262/src/services/weather_service.dart';
 import 'package:flutter/material.dart';
 import 'package:climapp_cc20262/src/database/city_local_repository.dart';
+import 'package:http/http.dart' as http;
+
 
 class ListCityController extends ChangeNotifier {
   ListCityController({
@@ -77,12 +79,9 @@ class ListCityController extends ChangeNotifier {
       debugPrint('====================================');
     } on http.ClientException {
       errorMessage = msgInternet;
-      debugPrint('====================================');
+      debugPrint('==================================');
       debugPrint(errorMessage);
-      debugPrint('====================================');
-      errorMessage =
-          e.message ?? 'Deu ruim nas internet, vá botar crédito seu pobre';
-      await _tryLoadFromCache();
+      debugPrint('==================================');
     } on HttpException catch (e) {
       debugPrint('====================================');
       errorMessage = e.message;
